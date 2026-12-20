@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Fixed
+- `std::common_type` keeps the linear scale when combining linear and decibel units in either order.
 - Scalar assignment to a decibel gain interprets the number as decibels, matching scalar construction and comparison.
   Use `dimensionless<double>(ratio)` to assign a linear ratio; percent normalization is unchanged.
 - `squared`, `cubed` and `square_root` drop the datum, as their documentation states and as `operator*` already did, so

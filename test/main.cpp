@@ -636,6 +636,29 @@ TEST_F(TypeTraits, is_data_transfer_rate_unit)
 	static_assert(!traits::is_data_transfer_rate_unit_v<years<double>>);
 }
 
+TEST_F(STDTypeTraits, common_type_preserves_numerical_scale)
+{
+	// Watts and dBW share a conversion factor. Only watts matches the common linear scale.
+	using Power = std::common_type_t<watts<double>, dBW<double>>;
+	static_assert(std::is_same_v<Power, std::common_type_t<dBW<double>, watts<double>>>);
+	static_assert(std::is_same_v<Power, watts<double>>);
+	EXPECT_DOUBLE_EQ(watts<double>(Power(watts<double>(1)) + Power(dBW<double>(0))).raw(), 2.0);
+
+	using Ratio = std::common_type_t<dimensionless<double>, decibels<double>>;
+	static_assert(std::is_same_v<Ratio, std::common_type_t<decibels<double>, dimensionless<double>>>);
+	static_assert(std::is_same_v<Ratio, dimensionless<double>>);
+	EXPECT_DOUBLE_EQ(dimensionless<double>(Ratio(dimensionless<double>(1)) + Ratio(decibels<double>(0))).raw(), 2.0);
+
+	// The common factor is equivalent to a milliwatt. Recovering dBm would change the scale.
+	using Mixed = std::common_type_t<watts<double>, dBm<double>>;
+	static_assert(std::is_same_v<Mixed, std::common_type_t<dBm<double>, watts<double>>>);
+	static_assert(std::is_same_v<Mixed::numerical_scale_type, linear_scale>);
+	EXPECT_DOUBLE_EQ(milliwatts<double>(Mixed(dBm<double>(0))).raw(), 1.0);
+
+	static_assert(std::is_same_v<std::common_type_t<dBW<float>, dBW<double>>, dBW<double>>);
+	static_assert(std::is_same_v<std::common_type_t<dBW<double>, dBm<double>>, dBm<double>>);
+}
+
 TEST_F(STDTypeTraits, std_common_type)
 {
 	static_assert(has_equivalent_conversion_factor(std::common_type_t<meters<double>, meters<double>>(), meters()));

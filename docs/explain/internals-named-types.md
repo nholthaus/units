@@ -202,8 +202,10 @@ first (`core.h:2715`, `core.h:2726`) so a named unit reports its name instead of
 ### 4.4 `rewrap_named` and the `common_type` specialization
 
 For `std::common_type`, `detail::rewrap_named_t<Base, Named>` (`core.h:2775`) re-wraps a computed base
-result into a *candidate operand's* named type when they share a conversion factor (via the class's
-`rebind`). The `std::common_type` specialization for named units (`core.h:3014`) computes the common type
+result into a *candidate operand's* named type via the class's `rebind`. Both exact and equivalent
+conversion-factor matches require the same numerical scale. For example, watts and dBW share a
+conversion factor, but only watts matches their common linear scale.
+The `std::common_type` specialization for named units (`core.h:3014`) computes the common type
 of the canonical bases, then tries to re-wrap it into the left operand's name, then the right's — so
 `common_type<meters<int>, meters<double>>` is `meters<double>`, not the plain `unit<...>`. It is
 SFINAE-constrained to fire only when both are units, at least one is named, and a base common type actually

@@ -3276,7 +3276,7 @@ namespace units
 			std::is_void_v<decltype(named_class_of(static_cast<Cf*>(nullptr), static_cast<linear_scale*>(nullptr)))>;
 
 		// Re-wrap a computed base result `unit<Cf, U, Ns>` into a NAMED unit when a candidate operand `Named` is a
-		// named unit of the SAME conversion_factor: the friendly name is preserved through the trait (so
+		// named unit with the same numerical scale and conversion factor. This preserves the friendly name (so
 		// common_type<meters<int>, meters<double>> is meters<double>, not unit<meters_, double, linear_scale>). When no
 		// candidate matches (mixed names, or a plain-unit operand), the base result stands. `Base` is the plain unit<>.
 		template<class Base, class Named, class = void>
@@ -3286,7 +3286,9 @@ namespace units
 		};
 		template<class Base, class Named>
 		struct rewrap_named<Base, Named,
-			std::enable_if_t<is_named_unit_v<Named> && std::is_same_v<typename Base::conversion_factor, typename Named::conversion_factor>>>
+			std::enable_if_t<is_named_unit_v<Named> &&
+				std::is_same_v<typename Base::numerical_scale_type, typename Named::numerical_scale_type> &&
+				std::is_same_v<typename Base::conversion_factor, typename Named::conversion_factor>>>
 		{
 			using type = typename Named::template rebind<typename Base::underlying_type>;
 		};
@@ -3296,7 +3298,9 @@ namespace units
 		// them, without renaming an already-named result (the raw guard excludes strong factors such as joules_).
 		template<class Base, class Named>
 		struct rewrap_named<Base, Named,
-			std::enable_if_t<is_named_unit_v<Named> && !std::is_same_v<typename Base::conversion_factor, typename Named::conversion_factor> &&
+			std::enable_if_t<is_named_unit_v<Named> &&
+				std::is_same_v<typename Base::numerical_scale_type, typename Named::numerical_scale_type> &&
+				!std::is_same_v<typename Base::conversion_factor, typename Named::conversion_factor> &&
 				is_raw_conversion_factor_v<typename Base::conversion_factor> &&
 				is_equivalent_conversion_factor_v<typename Base::conversion_factor, typename Named::conversion_factor>>>
 		{
@@ -3684,7 +3688,7 @@ namespace std
 
 	// A NAMED unit is a class deriving from unit<...>; the exact-pattern specializations above do not match it. When
 	// either operand is a named unit, compute the common type of the canonical unit<...> BASES, then RE-WRAP the result
-	// into the named type when an operand shares its conversion_factor — so common_type<meters<int>, meters<double>> is
+	// into the named type when an operand shares its scale and conversion factor — so common_type<meters<int>, meters<double>> is
 	// meters<double>, not the plain unit<...> (the friendly name survives through the trait). Constrained to "both are
 	// units AND at least one is named" so it never overlaps the exact-unit<...> cases above.
 	template<class Lhs, class Rhs>
@@ -3699,7 +3703,7 @@ namespace std
 	{
 	private:
 		using base = common_type_t<units::detail::unit_base_t<Lhs>, units::detail::unit_base_t<Rhs>>;
-		// prefer to re-wrap into Lhs's name; if that doesn't share the CF, try Rhs's.
+		// Try each operand's name without changing the common numerical scale.
 		using viaLhs = units::detail::rewrap_named_t<base, Lhs>;
 
 	public:
