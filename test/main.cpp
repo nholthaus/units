@@ -3343,6 +3343,47 @@ TEST_F(UnitType, floatingPointConversionIsCorrectlyRounded)
 	EXPECT_NEAR(3.048e305, extreme, 3.048e305 * 1e-12);
 }
 
+TEST_F(UnitType, floatingPointConversionAtOverflowBoundaries)
+{
+	using units::velocity::kilometers_per_hour;
+	using units::velocity::meters_per_second;
+	using units::velocity::miles_per_hour;
+	constexpr double max = (std::numeric_limits<double>::max)();
+	constexpr double inf = std::numeric_limits<double>::infinity();
+
+	// The rounded value max/18 already overflows when multiplied back by 18.
+	// These reference values come from rounding the exact rational products once.
+	constexpr double edge = max / 18.0;
+	static_assert(kilometers_per_hour<double>(meters_per_second<double>(edge)).raw() == 0x1.9999999999999p+1021);
+	static_assert(meters_per_second<float>(miles_per_hour<float>(0x1.774baep+117f)).raw() == 0x1.4f8b58p+116f);
+	// max/381 rounds down in binary32. Dividing first here would lose a representable step.
+	static_assert(units::length::meters<float>(units::length::feet<float>(0x1.58055ep+119f)).raw() == 0x1.a36e2cp+117f);
+
+	// A divide-first calculation can round either way across the final overflow threshold.
+	using scaled = units::conversion_factor<std::ratio<19, 17>, units::dimension::length>;
+	using base   = units::conversion_factor<std::ratio<1>, units::dimension::length>;
+	for (const double sign : {-1.0, 1.0})
+	{
+		for (const double x : {std::nextafter(edge, 0.0), edge, std::nextafter(edge, inf)})
+		{
+			const auto speed = kilometers_per_hour<double>(meters_per_second<double>(sign * x));
+			EXPECT_TRUE(std::isfinite(speed.raw()));
+			EXPECT_DOUBLE_EQ(sign * ((x / 5.0) * 18.0), speed.raw());
+		}
+
+		constexpr double last = 0x1.ca1af286bca1ap+1023;
+		EXPECT_EQ(sign * max, (units::convert<scaled, base, double>(sign * last)));
+		EXPECT_EQ(sign * inf, (units::convert<scaled, base, double>(sign * std::nextafter(last, inf))));
+
+		constexpr double first = 0x1.c9c4da9003eeap+1022;
+		EXPECT_TRUE(std::isfinite(miles_per_hour<double>(meters_per_second<double>(sign * std::nextafter(first, 0.0))).raw()));
+		EXPECT_EQ(sign * inf, miles_per_hour<double>(meters_per_second<double>(sign * first)).raw());
+		EXPECT_EQ(sign * inf, meters_per_second<double>(kilometers_per_hour<double>(sign * inf)).raw());
+		EXPECT_EQ(std::signbit(sign), std::signbit(kilometers_per_hour<double>(meters_per_second<double>(sign * 0.0)).raw()));
+	}
+	EXPECT_TRUE(std::isnan(meters_per_second<double>(kilometers_per_hour<double>(std::numeric_limits<double>::quiet_NaN())).raw()));
+}
+
 TEST_F(UnitType, mixedSignednessComparesByValue)
 {
 	// A signed-rep and an unsigned-rep unit of the same dimension compare by mathematical value, not by C++'s

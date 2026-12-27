@@ -2333,6 +2333,39 @@ namespace units
 				throw "an integral unit converts to a coarser integral unit only when the value is an exact whole number of the target unit";
 			return static_cast<To>(widening_mul_div(value, num, den));
 		}
+
+		/// Largest positive binary input for which rounding value * Ratio to nearest still gives a finite T.
+		/// The midpoint between max and the next power of two is (2^(p+1) - 1) * 2^(max_exponent-p-1).
+		/// A tie rounds up. Compute the last significand strictly below the midpoint / Ratio in integers,
+		/// so neither rounding the cutoff up nor rounding a divide-first intermediate can change the decision.
+		template<class T, class Ratio>
+		consteval T last_finite_input()
+		{
+			constexpr auto max = (std::numeric_limits<T>::max)();
+			if constexpr (Ratio::num <= Ratio::den)
+				return max;
+			else
+			{
+				constexpr int p = std::numeric_limits<T>::digits;
+				constexpr auto one = std::intmax_t{1} << p;
+				constexpr auto midpoint = 2 * one - 1;
+				// Normalize den/num to (1/2, 1] without overflowing the denominator.
+				auto d = Ratio::den;
+				int shift = 0;
+				while (d <= Ratio::num / 2)
+				{
+					d *= 2;
+					++shift;
+				}
+				auto m = widening_mul_div(midpoint, d, Ratio::num);
+				if (midpoint % (Ratio::num / std::gcd(Ratio::num, d)) == 0)
+					--m;
+				if (m >= one)
+					m &= ~std::intmax_t{1}; // The upper binade has twice the spacing.
+				const T scale = max / static_cast<T>(one - 1) / static_cast<T>(std::uintmax_t{2} << shift);
+				return static_cast<T>(m) * scale;
+			}
+		}
 	} // namespace detail
 	/** @endcond */ // END DOXYGEN IGNORE
 
@@ -2437,14 +2470,8 @@ namespace units
 				return static_cast<To>(static_cast<CommonUnderlying>(value) / static_cast<CommonUnderlying>(Ratio::den));
 			if constexpr (Ratio::num != 1 && Ratio::den != 1)
 			{
-				// A mul-then-divide conversion. The goal is the MOST accurate representable result:
-				//   - Integral intermediate: carry `value * num` in a double-width integer so it cannot overflow
-				//     before `/ den` recovers a value that fits the target (no wrong answer, no precision lost).
-				//   - Floating-point: `(value * num) / den` is the most accurate order (a single rounding) and is
-				//     used whenever `value * num` is representable. Only when that product would overflow to
-				//     infinity — a blatantly wrong answer where a finite result exists — fall back to the
-				//     divide-first order `value / den * num`, which trades a little rounding for a representable
-				//     answer. Normal-magnitude conversions therefore keep the correctly-rounded mul-then-divide.
+				// Widen integral products. For floating point keep the usual multiply-first order
+				// except where the intermediate product could overflow.
 				if constexpr (std::is_integral_v<CommonUnderlying>)
 				{
 					return static_cast<To>(detail::widening_mul_div(static_cast<CommonUnderlying>(value), Ratio::num, Ratio::den));
@@ -2454,11 +2481,37 @@ namespace units
 					const CommonUnderlying v   = static_cast<CommonUnderlying>(value);
 					const CommonUnderlying num = static_cast<CommonUnderlying>(Ratio::num);
 					const CommonUnderlying den = static_cast<CommonUnderlying>(Ratio::den);
-					// `value * num` overflows the type when |value| exceeds max / num. Guard on that exact threshold
-					// so the lossy divide-first path is taken ONLY when the accurate path would produce infinity.
-					const CommonUnderlying limit = (std::numeric_limits<CommonUnderlying>::max)() / num;
-					if (v > limit || v < -limit)
+					using Limits = std::numeric_limits<CommonUnderlying>;
+					constexpr auto max = (Limits::max)();
+					// max / num itself rounds. Equality can already overflow the product.
+					const CommonUnderlying limit = max / num;
+					if (v >= limit || v <= -limit)
+					{
+						if constexpr (Ratio::num > 0 && Limits::is_iec559 && Limits::radix == 2 &&
+						              Limits::digits + 1 < std::numeric_limits<std::intmax_t>::digits)
+						{
+							constexpr auto last = detail::last_finite_input<CommonUnderlying, Ratio>();
+							const bool negative = v < 0;
+							const auto magnitude = negative ? -v : v;
+							// If num is exactly representable, use the same integer cutoff for the
+							// intermediate. At the rounded threshold the ordinary product may still fit.
+							if constexpr (Ratio::num <= (std::intmax_t{1} << Limits::digits))
+							{
+								constexpr auto lastProduct = detail::last_finite_input<CommonUnderlying, std::ratio<Ratio::num>>();
+								if (magnitude <= lastProduct)
+									return static_cast<To>((v * num) / den);
+							}
+							if (magnitude > last)
+								return static_cast<To>(negative ? -Limits::infinity() : Limits::infinity());
+
+							// A rounded quotient can still push the last finite product over the edge.
+							// Work at half scale so the intermediate remains finite, including in constexpr.
+							const auto half = (magnitude / den) * (num / 2);
+							const auto result = (half >= max / 2 ? max / 2 : half) * 2;
+							return static_cast<To>(negative ? -result : result);
+						}
 						return static_cast<To>((v / den) * num);
+					}
 					return static_cast<To>((v * num) / den);
 				}
 			}
