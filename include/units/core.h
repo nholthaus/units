@@ -3577,8 +3577,8 @@ namespace units
 	std::ostream& operator<<(std::ostream& os, const unit<ConversionFactor, T, NumericalScale>& obj)
 	{
 		using BaseConversion   = conversion_factor<std::ratio<1>, typename ConversionFactor::dimension_type>;
-		using BaseUnit         = unit<BaseConversion, T, NumericalScale>;
-		using PromotedBaseUnit = unit<BaseConversion, detail::floating_point_promotion_t<T>, NumericalScale>;
+		using BaseUnit         = unit<BaseConversion, T, linear_scale>;
+		using PromotedBaseUnit = unit<BaseConversion, detail::floating_point_promotion_t<T>, linear_scale>;
 
 		// The abbreviation trait is specialized on the NAMED class, not the plain unit<...> base this overload
 		// deduces; resolve the named form first and query THAT so a named unit (meters_per_second -> "mps") prints
@@ -3606,8 +3606,8 @@ namespace units
 	std::string to_string(const unit<ConversionFactor, T, NumericalScale>& obj)
 	{
 		using BaseConversion   = conversion_factor<std::ratio<1>, typename ConversionFactor::dimension_type>;
-		using BaseUnit         = unit<BaseConversion, T, NumericalScale>;
-		using PromotedBaseUnit = unit<BaseConversion, detail::floating_point_promotion_t<T>, NumericalScale>;
+		using BaseUnit         = unit<BaseConversion, T, linear_scale>;
+		using PromotedBaseUnit = unit<BaseConversion, detail::floating_point_promotion_t<T>, linear_scale>;
 
 		// The abbreviation trait (unit_name/unit_abbreviation) is specialized on the NAMED class, not the plain
 		// unit<...> base this overload deduces, so resolve the named form first and query THAT — a named unit
@@ -6307,7 +6307,7 @@ struct std::formatter<U, char>
 	template<class FormatContext>
 	auto format(const U& obj, FormatContext& ctx) const
 	{
-		using base_unit_type = units::unit<units::conversion_factor<std::ratio<1>, typename conversion_factor::dimension_type>, promoted_value_type, scale_type>;
+		using base_unit_type = units::unit<units::conversion_factor<std::ratio<1>, typename conversion_factor::dimension_type>, promoted_value_type, units::linear_scale>;
 
 		// The value: an unnamed unit is always rendered in its base unit (its honest label is the
 		// base-dimension list); the %b flag likewise base-converts a named unit's value so the base-SI

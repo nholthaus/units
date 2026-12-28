@@ -8198,6 +8198,16 @@ TEST(Format, defaultMatchesToStringAndOstreamUnnamedCompound)
 	EXPECT_EQ(std::format("{}", am), ostreamString(am));
 }
 
+// A level of -10 dB relative to 1 kW has no registered name, so all three paths must show 100 W in SI base units.
+TEST(Format, defaultMatchesToStringAndOstreamUnnamedDecibel)
+{
+	using Level = units::unit<units::kilowatts<double>::conversion_factor, double, units::decibel_scale>;
+	const Level level(-10.0);
+	EXPECT_EQ(std::format("{}", level), "100 m^2 kg s^-3");
+	EXPECT_EQ(std::format("{}", level), units::to_string(level));
+	EXPECT_EQ(std::format("{}", level), ostreamString(level));
+}
+
 // A named acceleration compound (meters/second^2 == "mps2") reduces to its NAMED abbreviation, not a dimension list.
 TEST(Format, defaultMatchesToStringAndOstreamNamedCompound)
 {
@@ -8314,6 +8324,20 @@ TEST(Format, baseFlagConvertsToBaseSI)
 	EXPECT_EQ(std::format("{:%b}", 3.5_m), "3.5 m");
 	// The value-spec still applies to the (converted) number.
 	EXPECT_EQ(std::format("{:.4f%b}", 10.0_fps), "3.0480 m s^-1");
+}
+
+// A base-SI label needs the linear quantity, even when the input is a logarithmic level or gain.
+TEST(Format, baseFlagLinearizesDecibels)
+{
+	const units::dBW<double> level(20.0);
+	EXPECT_EQ(std::format("{:%b}", level), std::format("{:%b}", units::watts<double>(level)));
+	EXPECT_EQ(std::format("{:.3f%b}", units::dBm<double>(0.0)), "0.001 m^2 kg s^-3");
+	EXPECT_EQ(std::format("{:.3f%b}", units::milliwatts<int>(250)), "0.250 m^2 kg s^-3");
+
+	const units::decibels<double> gain(0.0);
+	EXPECT_EQ(std::format("{:%bv}", gain), "1");
+	EXPECT_EQ(std::format("{}", gain), "0 dB");
+	EXPECT_EQ(std::format("{:.1f}", level), "20.0 dBW");
 }
 
 // %a and %n never convert the value — they render the unit's OWN symbol/name.
