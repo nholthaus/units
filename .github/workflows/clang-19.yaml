@@ -20,17 +20,10 @@ jobs:
           sudo locale-gen de_DE.UTF-8 en_US.UTF-8
           sudo update-locale LANG=en_US.UTF-8
 
-      - name: Add LLVM Official Repository
+      - name: Install Clang 19
         run: |
-          sudo apt install -y software-properties-common wget
-          wget https://apt.llvm.org/llvm.sh
-          chmod +x llvm.sh
-          sudo ./llvm.sh 19  # Install Clang-19 (latest stable)
-
-      - name: Install Latest Clang
-        run: |
-          sudo update-alternatives --install /usr/bin/clang++ clang++ /usr/bin/clang++-19 90
-          clang++ --version
+          sudo apt-get install -y clang-19
+          clang++-19 --version
 
       - name: Install Eigen
         run: sudo apt install -y libeigen3-dev
