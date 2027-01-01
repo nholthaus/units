@@ -13,6 +13,10 @@ All notable changes to this project are documented here. The format follows
   one squared temperature unchanged.
 - Mixed-unit integer comparisons, and `min`/`max`/`clamp`, order by value.
 
+### Changed
+- `<`, `<=`, `>` and `>=` on floating-point quantities compile to the built-in comparison instead of a three-way comparison
+  tested against zero, which Clang does not reduce. Results are unchanged.
+
 ## [3.6.1] - 2026-08-18
 
 ### Fixed

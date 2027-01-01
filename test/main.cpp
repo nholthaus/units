@@ -4026,6 +4026,46 @@ TEST_F(UnitType, literals)
 	EXPECT_TRUE(c_m == 5.0_m);
 }
 
+// Floating-point ordering is the built-in one on the common unit: every relation with a NaN is false.
+TEST_F(UnitType, floatingPointOrdering)
+{
+	const auto check = [](const auto& low, const auto& high) {
+		EXPECT_TRUE(low < high);
+		EXPECT_TRUE(low <= high);
+		EXPECT_FALSE(low > high);
+		EXPECT_FALSE(low >= high);
+		EXPECT_FALSE(high < low);
+		EXPECT_FALSE(high <= low);
+		EXPECT_TRUE(high > low);
+		EXPECT_TRUE(high >= low);
+		EXPECT_FALSE(low < low);
+		EXPECT_TRUE(low <= low);
+		EXPECT_FALSE(low > low);
+		EXPECT_TRUE(low >= low);
+	};
+	check(meters<double>(-1.0), meters<double>(1.0));
+	check(meters<double>(999.0), kilometers<double>(1.0));
+	check(feet<float>(3.0f), meters<double>(1.0));
+	check(meters<int>(1), meters<double>(1.5));
+	check(celsius<double>(0.0), kelvin<double>(274.0));
+	check(meters<double>(1.0), meters<double>(std::numeric_limits<double>::infinity()));
+
+	const meters<double> nan(std::numeric_limits<double>::quiet_NaN());
+	for (const auto& other : {meters<double>(1.0), nan})
+	{
+		EXPECT_FALSE(nan < other);
+		EXPECT_FALSE(nan <= other);
+		EXPECT_FALSE(nan > other);
+		EXPECT_FALSE(nan >= other);
+		EXPECT_FALSE(other < nan);
+		EXPECT_FALSE(other <= nan);
+		EXPECT_FALSE(other > nan);
+		EXPECT_FALSE(other >= nan);
+	}
+
+	static_assert(meters<double>(999.0) < kilometers<double>(1.0));
+}
+
 // A whole-number floating-point quantity converts into an integer-backed unit of the same dimension at
 // compile time; the ordinary run-time converting constructor still rejects a floating-to-integral conversion
 // (a fractional or run-time value is ill-formed — proven by the errorMessages case
