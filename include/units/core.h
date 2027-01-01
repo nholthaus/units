@@ -2138,7 +2138,15 @@ namespace units
 
 		const FloatingPoint x(x_);
 
-		return x >= 0 && x < std::numeric_limits<FloatingPoint>::infinity() ? Detail::sqrtNewtonRaphson(x, x, FloatingPoint(0)) : std::numeric_limits<FloatingPoint>::quiet_NaN();
+		// `std::sqrt` is not `constexpr` in C++23, so only constant evaluation iterates. At run time `std::sqrt` is
+		// correctly rounded and usually a single instruction.
+		if (std::is_constant_evaluated())
+		{
+			if (x == std::numeric_limits<FloatingPoint>::infinity())
+				return x;
+			return x >= 0 ? Detail::sqrtNewtonRaphson(x, x, FloatingPoint(0)) : std::numeric_limits<FloatingPoint>::quiet_NaN();
+		}
+		return std::sqrt(x);
 	}
 
 	/** @cond */ // DOXYGEN IGNORE

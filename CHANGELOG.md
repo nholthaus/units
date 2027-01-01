@@ -12,6 +12,8 @@ All notable changes to this project are documented here. The format follows
   the manipulator spelling and the product of two readings are one type and a value carries between the two spellings of
   one squared temperature unchanged.
 - Mixed-unit integer comparisons, and `min`/`max`/`clamp`, order by value.
+- `sqrt` calls `std::sqrt` at run time instead of iterating Newton-Raphson, so it is correctly rounded and several times
+  faster; the iteration now serves constant evaluation only. The root of infinity is infinity, not NaN.
 
 ## [3.6.1] - 2026-08-18
 
