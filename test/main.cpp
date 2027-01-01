@@ -5889,6 +5889,32 @@ TEST_F(UnitMath, sqrt)
 	EXPECT_EQ(0.4, resultPct);
 }
 
+// At run time the root is std::sqrt's, to the last bit, and follows it at the edges of the range. The iteration that
+// serves constant evaluation stops one ulp away for some of these values (2, 8, 10).
+TEST_F(UnitMath, sqrtAtRunTimeIsStdSqrt)
+{
+	for (const double x : {0.0, 1e-300, 0.14, 1.0, 2.0, 8.0, 10.0, 1e6, 1e300})
+	{
+		EXPECT_EQ(std::sqrt(x), sqrt(square_meters<double>(x)).raw()) << "x = " << x;
+		EXPECT_EQ(std::sqrt(static_cast<float>(x)), sqrt(square_meters<float>(static_cast<float>(x))).raw()) << "x = " << x;
+	}
+
+	const double inf = std::numeric_limits<double>::infinity();
+	EXPECT_EQ(inf, sqrt(square_meters<double>(inf)).raw());
+	EXPECT_TRUE(std::isnan(sqrt(square_meters<double>(-1.0)).raw()));
+	EXPECT_TRUE(std::isnan(sqrt(square_meters<double>(std::numeric_limits<double>::quiet_NaN())).raw()));
+}
+
+TEST_F(UnitMath, sqrtIsConstexpr)
+{
+	constexpr double inf = std::numeric_limits<double>::infinity();
+	static_assert(sqrt(square_meters<double>(16.0)).raw() == 4.0);
+	static_assert(sqrt(square_meters<double>(0.0)).raw() == 0.0);
+	static_assert(sqrt(square_meters<double>(inf)).raw() == inf);
+	constexpr auto root = sqrt(square_meters<double>(-1.0));
+	EXPECT_TRUE(std::isnan(root.raw()));
+}
+
 TEST_F(UnitMath, hypot)
 {
 	static_assert(std::is_same_v<meters<double>, decltype(hypot(meters<double>(3.0), meters<double>(4.0)))>);
