@@ -2956,7 +2956,15 @@ namespace units
 		template<ConversionFactorType ConversionFactorRhs, ArithmeticType Ty, NumericalScaleType<Ty> NsRhs>
 		constexpr bool operator<(const unit<ConversionFactorRhs, Ty, NsRhs>& rhs) const noexcept
 		{
-			return value_compare(rhs) < 0;
+			if constexpr (std::is_integral_v<T> && std::is_integral_v<Ty>)
+			{
+				return value_compare(rhs) < 0;
+			}
+			else
+			{
+				using CommonUnit = std::common_type_t<unit, unit<ConversionFactorRhs, Ty, NsRhs>>;
+				return CommonUnit(*this)._linearized_value < CommonUnit(rhs)._linearized_value;
+			}
 		}
 
 		/**
@@ -2968,7 +2976,15 @@ namespace units
 		template<ConversionFactorType ConversionFactorRhs, ArithmeticType Ty, NumericalScaleType<Ty> NsRhs>
 		constexpr bool operator<=(const unit<ConversionFactorRhs, Ty, NsRhs>& rhs) const noexcept
 		{
-			return value_compare(rhs) <= 0;
+			if constexpr (std::is_integral_v<T> && std::is_integral_v<Ty>)
+			{
+				return value_compare(rhs) <= 0;
+			}
+			else
+			{
+				using CommonUnit = std::common_type_t<unit, unit<ConversionFactorRhs, Ty, NsRhs>>;
+				return CommonUnit(*this)._linearized_value <= CommonUnit(rhs)._linearized_value;
+			}
 		}
 
 		/**
@@ -2980,7 +2996,7 @@ namespace units
 		template<ConversionFactorType ConversionFactorRhs, ArithmeticType Ty, NumericalScaleType<Ty> NsRhs>
 		constexpr bool operator>(const unit<ConversionFactorRhs, Ty, NsRhs>& rhs) const noexcept
 		{
-			return value_compare(rhs) > 0;
+			return rhs < *this;
 		}
 
 		/**
@@ -2992,7 +3008,7 @@ namespace units
 		template<ConversionFactorType ConversionFactorRhs, ArithmeticType Ty, NumericalScaleType<Ty> NsRhs>
 		constexpr bool operator>=(const unit<ConversionFactorRhs, Ty, NsRhs>& rhs) const noexcept
 		{
-			return value_compare(rhs) >= 0;
+			return rhs <= *this;
 		}
 
 		/**
